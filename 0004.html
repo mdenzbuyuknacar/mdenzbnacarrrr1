@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>İnteraktif Dijital Sanat - Tam Ekran Duman</title>
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  <script src="https://unpkg.com/ml5@1/dist/ml5.min.js"></script>
+  
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden; /* Kaydırma çubuklarını (scroll) gizler */
+      background-color: #000;
+      color: white;
+      font-family: sans-serif;
+    }
+    canvas {
+      display: block; /* Tam ekran yaparken altta kalan beyaz boşluğu siler */
+    }
+  </style>
+</head>
+<body>
+  <script>
+    let video;
+    let bodySegmentation;
+    let segmentation;
+
+    function preload() {
+      let options = { maskType: "background" };
+      bodySegmentation = ml5.bodySegmentation("SelfieSegmentation", options);
+    }
+
+    function setup() {
+      // Tuvali tarayıcı penceresinin tam boyutlarında oluştur
+      createCanvas(windowWidth, windowHeight);
+      pixelDensity(1); 
+
+      // Kamerayı arka planda küçük çalıştır (Yapay Zeka yorulmasın diye)
+      video = createCapture(VIDEO);
+      video.size(640, 480);
+      video.hide(); 
+
+      bodySegmentation.detectStart(video, gotResults);
+    }
+
+    function gotResults(results) {
+      segmentation = results;
+    }
+
+    function draw() {
+      if (segmentation) {
+        // 1. DUMAN İZİ (TRAIL): Hafif saydam siyah katman
+        blendMode(BLEND);
+        fill(0, 35); 
+        noStroke();
+        rect(0, 0, width, height);
+
+        // Maskeyi videoya uygula
+        video.mask(segmentation.mask);
+
+        push();
+        // Kamerayı ayna gibi yansıt
+        translate(width, 0);
+        scale(-1, 1);
+
+        // 2. KARIŞTIRMA MODU (Duman parlaması)
+        blendMode(SCREEN);
+
+        // VİDEOYU EKRANA KAPLAMA MATEMATİĞİ (Object-fit: cover)
+        // Ekranın enine ve boyuna oranını hesaplayıp videoyu tam sığdırır
+        let scaleFactor = max(width / video.width, height / video.height);
+        let drawW = video.width * scaleFactor;
+        let drawH = video.height * scaleFactor;
+
+        // 3. DUMANIN DAĞILMASI (Katmanlar)
+        for (let i = 0; i < 5; i++) {
+          
+          let noiseX = (noise(frameCount * 0.02, i * 10) - 0.5) * (20 * i);
+          let noiseY = -(noise(frameCount * 0.02 + 100, i * 10)) * (30 * i);
+          let alphaValue = map(i, 0, 4, 100, 10);
+
+          // Renk: Mistik Mavi/Gri Tonu
+          tint(150, 180, 255, alphaValue);
+
+          let s = 1 + (i * 0.05);
+
+          push();
+          // Çizimi tam ekranın tam ortasına al
+          translate(width / 2 + noiseX, height / 2 + noiseY);
+          scale(s);
+          imageMode(CENTER);
+          // Videoyu tam ekran kaplayacak boyutlarda çiz
+          image(video, 0, 0, drawW, drawH);
+          pop();
+        }
+        pop();
+      } else {
+        // Yüklenme ekranı
+        background(0);
+        fill(255);
+        textAlign(CENTER, CENTER);
+        textSize(18);
+        text("Dijital sanat yükleniyor...\nKameraya izin verin ve bekleyin.", width / 2, height / 2);
+      }
+    }
+
+    // Tarayıcı penceresi büyütülüp küçültüldüğünde tuvali otomatik ayarla
+    function windowResized() {
+      resizeCanvas(windowWidth, windowHeight);
+    }
+  </script>
+</body>
+</html>
